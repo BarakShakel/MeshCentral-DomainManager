@@ -65,11 +65,12 @@ function getStatus(reqId) {
         "$cs = Get-CimInstance Win32_ComputerSystem",
         "$part = [bool]$cs.PartOfDomain",
         "$dom = if ($part) { $cs.Domain } else { $cs.Workgroup }",
+        "$dns = (Get-CimInstance Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=True' | Where-Object { $_.DNSDomain } | Select-Object -First 1).DNSDomain",
         "$trust = $false",
         "if ($part) {",
         "  try { $trust = [bool](Test-ComputerSecureChannel -ErrorAction Stop) } catch { $trust = $false }",
         "}",
-        "$out = [PSCustomObject]@{ computerName = $env:COMPUTERNAME; partOfDomain = $part; domainOrWorkgroup = $dom; trustOk = $trust }",
+        "$out = [PSCustomObject]@{ computerName = $env:COMPUTERNAME; partOfDomain = $part; domainOrWorkgroup = $dom; dnsSuffix = $(if ($dns) { $dns } else { '' }); trustOk = $trust }",
         "$json = $out | ConvertTo-Json -Compress",
         "Write-Output ('###JSON_START###' + $json + '###JSON_END###')"
     ].join("\r\n");
