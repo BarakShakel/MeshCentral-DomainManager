@@ -1,7 +1,7 @@
 {
   "name": "Domain Manager",
   "shortName": "domainmgr",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": "BarakShakel",
   "description": "Menu-driven Active Directory Domain Join, Unjoin, and Trust Repair for Windows endpoints.",
   "hasAdminPanel": false,
