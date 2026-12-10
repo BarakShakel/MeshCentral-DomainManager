@@ -20,7 +20,7 @@ module.exports.domainmgr = function (parent) {
     ];
 
     obj.server_startup = function () {
-        console.log('Domain Manager plugin v1.0.2 loaded on server.');
+        console.log('Domain Manager plugin loaded on server.');
     };
 
     // ==========================================
@@ -93,7 +93,6 @@ module.exports.domainmgr = function (parent) {
                 '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">' +
                     '<div style="display:flex; align-items:center; gap:10px;">' +
                         '<h3 style="margin:0;">Domain Manager</h3>' +
-                        '<span style="background:#6c757d; color:white; padding:2px 8px; border-radius:10px; font-size:11px;">v1.0.2</span>' +
                     '</div>' +
                     '<button type="button" onclick="pluginHandler.domainmgr.refreshStatus()" style="background:#007bff; color:white; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:bold;">Refresh Status</button>' +
                 '</div>' +
