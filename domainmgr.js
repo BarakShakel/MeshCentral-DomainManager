@@ -11,6 +11,7 @@ module.exports.domainmgr = function (parent) {
         'registerPluginTab',
         'refreshStatus',
         'onActionChange',
+        'onOuSelectChange',
         'executeDomainAction',
         'onStatusData',
         'onActionResult',
@@ -23,18 +24,14 @@ module.exports.domainmgr = function (parent) {
     };
 
     // ==========================================
-    // Customize Your Organization Presets Here
+    // Optional Organization Presets (Editable)
     // ==========================================
     obj.getPresets = function () {
         return {
-            domains: [
-                'hospital.local'
-            ],
+            domains: [], // Leave empty to auto-detect from endpoint DNS/Domain, or add defaults e.g. ['corp.local']
             ous: [
                 { label: 'Default Computers Container', path: '' },
-                { label: 'Workstations - General', path: 'OU=Workstations,DC=hospital,DC=local' },
-                { label: 'Workstations - Clinics / Departments', path: 'OU=Clinics,OU=Workstations,DC=hospital,DC=local' },
-                { label: 'Laptops', path: 'OU=Laptops,OU=Workstations,DC=hospital,DC=local' }
+                { label: 'Custom OU Path (Enter Manually)...', path: '__CUSTOM__' }
             ]
         };
     };
@@ -79,7 +76,7 @@ module.exports.domainmgr = function (parent) {
 
         var domainOpts = '';
         for (var i = 0; i < presets.domains.length; i++) {
-            domainOpts += '<option value="' + pluginHandler.domainmgr.esc(presets.domains[i]) + '">' + pluginHandler.domainmgr.esc(presets.domains[i]) + '</option>';
+            domainOpts += '<option value="' + pluginHandler.domainmgr.esc(presets.domains[i]) + '">';
         }
 
         var ouOpts = '';
@@ -87,6 +84,7 @@ module.exports.domainmgr = function (parent) {
             ouOpts += '<option value="' + pluginHandler.domainmgr.esc(presets.ous[j].path) + '">' + pluginHandler.domainmgr.esc(presets.ous[j].label) + '</option>';
         }
 
+        var defaultDom = (presets.domains.length > 0) ? presets.domains[0] : '';
         var inputStyle = 'width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid ' + borderColor + '; border-radius:4px; background:' + inputBg + '; color:' + textColor + ';';
         var stopKeys = 'onkeypress="event.stopPropagation();" onkeyup="event.stopPropagation();" onkeydown="event.stopPropagation();"';
 
@@ -114,15 +112,17 @@ module.exports.domainmgr = function (parent) {
                             '</select>' +
                         '</div>' +
                         '<div>' +
-                            '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">2. Target Domain</label>' +
-                            '<select id="dmDomainSelect" style="' + inputStyle + '">' + domainOpts + '</select>' +
+                            '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">2. Target Domain (Auto-detected or type manually)</label>' +
+                            '<input type="text" id="dmDomainInput" list="dmDomainList" value="' + pluginHandler.domainmgr.esc(defaultDom) + '" placeholder="e.g. corp.local" style="' + inputStyle + '" ' + stopKeys + '>' +
+                            '<datalist id="dmDomainList">' + domainOpts + '</datalist>' +
                         '</div>' +
                     '</div>' +
 
                     '<div id="dmJoinFields" style="display:none; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">' +
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">Target OU</label>' +
-                            '<select id="dmOuSelect" style="' + inputStyle + '">' + ouOpts + '</select>' +
+                            '<select id="dmOuSelect" onchange="pluginHandler.domainmgr.onOuSelectChange()" style="' + inputStyle + '">' + ouOpts + '</select>' +
+                            '<input type="text" id="dmCustomOuInput" placeholder="OU=Workstations,DC=corp,DC=local" style="display:none; margin-top:8px; ' + inputStyle + '" ' + stopKeys + '>' +
                         '</div>' +
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">Rename Computer (Optional)</label>' +
@@ -133,7 +133,7 @@ module.exports.domainmgr = function (parent) {
                     '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">' +
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">Domain Admin / Join User</label>' +
-                            '<input type="text" id="dmUserInput" placeholder="e.g. HOSPITAL\\svc-join or admin" autocomplete="off" style="' + inputStyle + '" ' + stopKeys + '>' +
+                            '<input type="text" id="dmUserInput" placeholder="e.g. DOMAIN\\admin or admin" autocomplete="off" style="' + inputStyle + '" ' + stopKeys + '>' +
                         '</div>' +
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">Password</label>' +
@@ -164,6 +164,13 @@ module.exports.domainmgr = function (parent) {
         if (typeof currentNode !== 'undefined' && currentNode && (currentNode.conn & 1)) {
             pluginHandler.domainmgr.refreshStatus();
         }
+    };
+
+    obj.onOuSelectChange = function () {
+        var ouSel = document.getElementById('dmOuSelect');
+        var customOu = document.getElementById('dmCustomOuInput');
+        if (!ouSel || !customOu) return;
+        customOu.style.display = (ouSel.value === '__CUSTOM__') ? 'block' : 'none';
     };
 
     obj.onActionChange = function () {
@@ -219,23 +226,32 @@ module.exports.domainmgr = function (parent) {
 
     obj.executeDomainAction = function () {
         var actionSel = document.getElementById('dmActionSelect');
-        var domainSel = document.getElementById('dmDomainSelect');
+        var domainInput = document.getElementById('dmDomainInput');
         var ouSel = document.getElementById('dmOuSelect');
+        var customOu = document.getElementById('dmCustomOuInput');
         var newNameInput = document.getElementById('dmNewNameInput');
         var userInput = document.getElementById('dmUserInput');
         var passInput = document.getElementById('dmPassInput');
         var rebootChk = document.getElementById('dmRebootChk');
         var statusDiv = document.getElementById('dmActionStatus');
 
-        if (!actionSel || !domainSel || !userInput || !passInput || !statusDiv || typeof currentNode === 'undefined' || !currentNode) return;
+        if (!actionSel || !domainInput || !userInput || !passInput || !statusDiv || typeof currentNode === 'undefined' || !currentNode) return;
 
         var op = actionSel.value;
-        var domain = domainSel.value.trim();
-        var ouPath = ouSel ? ouSel.value.trim() : '';
+        var domain = domainInput.value.trim();
+        var ouPath = '';
+        if (ouSel) {
+            ouPath = (ouSel.value === '__CUSTOM__' && customOu) ? customOu.value.trim() : ouSel.value.trim();
+        }
         var newName = newNameInput ? newNameInput.value.trim() : '';
         var username = userInput.value.trim();
         var password = passInput.value;
         var reboot = rebootChk ? rebootChk.checked : false;
+
+        if ((op === 'join' || op === 'repair') && !domain) {
+            statusDiv.innerHTML = '<span style="color:#dc3545; font-weight:bold;">Please enter or select a Target Domain.</span>';
+            return;
+        }
 
         if (!username || !password) {
             statusDiv.innerHTML = '<span style="color:#dc3545; font-weight:bold;">Please enter both Domain Username and Password.</span>';
@@ -303,6 +319,15 @@ module.exports.domainmgr = function (parent) {
                 '<div><div style="opacity:0.65; font-size:11px; margin-bottom:3px;">Domain / Workgroup</div><strong>' + pluginHandler.domainmgr.esc(d.domainOrWorkgroup) + '</strong></div>' +
                 '<div><div style="opacity:0.65; font-size:11px; margin-bottom:3px;">Secure Channel (Trust)</div>' + trustBadge + '</div>' +
             '</div>';
+
+        // Auto-fill Target Domain from endpoint's actual domain or DHCP DNS suffix
+        var domainInput = document.getElementById('dmDomainInput');
+        if (domainInput && !domainInput.value.trim()) {
+            var detected = d.partOfDomain ? d.domainOrWorkgroup : (d.dnsSuffix || '');
+            if (detected) {
+                domainInput.value = detected;
+            }
+        }
 
         var actionSel = document.getElementById('dmActionSelect');
         if (actionSel) {
