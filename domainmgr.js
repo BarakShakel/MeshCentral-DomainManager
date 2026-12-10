@@ -20,7 +20,7 @@ module.exports.domainmgr = function (parent) {
     ];
 
     obj.server_startup = function () {
-        console.log('Domain Manager plugin loaded on server.');
+        console.log('Domain Manager plugin v1.0.2 loaded on server.');
     };
 
     // ==========================================
@@ -28,9 +28,9 @@ module.exports.domainmgr = function (parent) {
     // ==========================================
     obj.getPresets = function () {
         return {
-            domains: [], // Leave empty to auto-detect from endpoint DNS/Domain, or add defaults e.g. ['corp.local']
+            domains: [], // Leave empty to auto-detect from endpoint DNS/Domain
             ous: [
-                { label: 'Default Computers Container', path: '' },
+                { label: 'Keep Existing OU / Default Computers Container', path: '' },
                 { label: 'Custom OU Path (Enter Manually)...', path: '__CUSTOM__' }
             ]
         };
@@ -91,7 +91,10 @@ module.exports.domainmgr = function (parent) {
         container.innerHTML =
             '<div style="padding:15px; padding-bottom:40px; font-family:Arial, sans-serif; color:' + textColor + '; max-width:780px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">' +
-                    '<h3 style="margin:0;">Domain Manager</h3>' +
+                    '<div style="display:flex; align-items:center; gap:10px;">' +
+                        '<h3 style="margin:0;">Domain Manager</h3>' +
+                        '<span style="background:#6c757d; color:white; padding:2px 8px; border-radius:10px; font-size:11px;">v1.0.2</span>' +
+                    '</div>' +
                     '<button type="button" onclick="pluginHandler.domainmgr.refreshStatus()" style="background:#007bff; color:white; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:bold;">Refresh Status</button>' +
                 '</div>' +
 
@@ -113,7 +116,7 @@ module.exports.domainmgr = function (parent) {
                         '</div>' +
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">2. Target Domain (Auto-detected or type manually)</label>' +
-                            '<input type="text" id="dmDomainInput" list="dmDomainList" value="' + pluginHandler.domainmgr.esc(defaultDom) + '" placeholder="e.g. corp.local" style="' + inputStyle + '" ' + stopKeys + '>' +
+                            '<input type="text" id="dmDomainInput" list="dmDomainList" value="' + pluginHandler.domainmgr.esc(defaultDom) + '" placeholder="e.g. b-zion.org.il" style="' + inputStyle + '" ' + stopKeys + '>' +
                             '<datalist id="dmDomainList">' + domainOpts + '</datalist>' +
                         '</div>' +
                     '</div>' +
@@ -122,7 +125,7 @@ module.exports.domainmgr = function (parent) {
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">Target OU</label>' +
                             '<select id="dmOuSelect" onchange="pluginHandler.domainmgr.onOuSelectChange()" style="' + inputStyle + '">' + ouOpts + '</select>' +
-                            '<input type="text" id="dmCustomOuInput" placeholder="OU=Workstations,DC=corp,DC=local" style="display:none; margin-top:8px; ' + inputStyle + '" ' + stopKeys + '>' +
+                            '<input type="text" id="dmCustomOuInput" placeholder="OU=Workstations,DC=example,DC=com" style="display:none; margin-top:8px; ' + inputStyle + '" ' + stopKeys + '>' +
                         '</div>' +
                         '<div>' +
                             '<label style="display:block; font-size:12px; font-weight:bold; margin-bottom:5px;">Rename Computer (Optional)</label>' +
@@ -143,8 +146,8 @@ module.exports.domainmgr = function (parent) {
 
                     '<div id="dmRebootRow" style="display:none; margin-bottom:14px;">' +
                         '<label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;">' +
-                            '<input type="checkbox" id="dmRebootChk">' +
-                            '<span>Restart computer automatically after operation (if unchecked, runs without reboot)</span>' +
+                            '<input type="checkbox" id="dmRebootChk" checked>' +
+                            '<span>Restart computer automatically after operation (uncheck to run without reboot)</span>' +
                         '</label>' +
                     '</div>' +
 
@@ -187,7 +190,7 @@ module.exports.domainmgr = function (parent) {
             rebootRow.style.display = 'block';
             warnBox.style.display = 'block';
             warnBox.style.borderColor = '#17a2b8';
-            warnBox.innerHTML = '<strong>Note:</strong> Runs <code>Add-Computer</code> without restarting unless checked above. Windows will require a reboot before domain users can log in.';
+            warnBox.innerHTML = '<strong>Note:</strong> Joins the computer to Active Directory. If a stale AD computer account blocks re-use (KB5020276), it automatically recreates it in its original OU.';
             execBtn.style.background = '#28a745';
             execBtn.textContent = 'Join Domain';
         } else if (val === 'unjoin') {
@@ -195,7 +198,7 @@ module.exports.domainmgr = function (parent) {
             rebootRow.style.display = 'block';
             warnBox.style.display = 'block';
             warnBox.style.borderColor = '#dc3545';
-            warnBox.innerHTML = '<strong>Note:</strong> Runs <code>Remove-Computer</code> into <code>WORKGROUP</code>. If you plan to re-join the domain afterward, Windows requires a reboot between Unjoin and Join.';
+            warnBox.innerHTML = '<strong>Note:</strong> Moves the computer into <code>WORKGROUP</code>. Keep restart checked if you plan to join the domain again right after.';
             execBtn.style.background = '#dc3545';
             execBtn.textContent = 'Unjoin to Workgroup';
         } else {
@@ -320,7 +323,6 @@ module.exports.domainmgr = function (parent) {
                 '<div><div style="opacity:0.65; font-size:11px; margin-bottom:3px;">Secure Channel (Trust)</div>' + trustBadge + '</div>' +
             '</div>';
 
-        // Auto-fill Target Domain from endpoint's actual domain or DHCP DNS suffix
         var domainInput = document.getElementById('dmDomainInput');
         if (domainInput && !domainInput.value.trim()) {
             var detected = d.partOfDomain ? d.domainOrWorkgroup : (d.dnsSuffix || '');
